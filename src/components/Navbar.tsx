@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Menu,
   X,
@@ -18,6 +18,7 @@ import {
   Sparkles,
   ShieldCheck,
 } from 'lucide-react';
+import { getLiveNoticesList, subscribeToNoticesUpdates } from '../data/noticeManager';
 
 interface NavbarProps {
   onNavigate: (sectionId: string) => void;
@@ -43,6 +44,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     admission: false,
     facilities: false,
   });
+
+  const [liveNotices, setLiveNotices] = useState(() => getLiveNoticesList());
+
+  useEffect(() => {
+    return subscribeToNoticesUpdates(() => {
+      setLiveNotices(getLiveNoticesList());
+    });
+  }, []);
+
+  const hasUrgentNotice = liveNotices.some((n) => n.isUrgent);
 
   const handleNavClick = (pageOrSectionId: string) => {
     onNavigate(pageOrSectionId);
@@ -300,14 +311,26 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Notifications / Vacancies */}
             <button
               onClick={() => handleNavClick('notices')}
-              className={`px-3 py-1.5 rounded-md transition flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-md transition flex items-center gap-1.5 relative ${
                 currentPage === 'notices' || currentPage === 'notices-jobs'
                   ? 'bg-[#38b6d8] text-white font-bold shadow-sm'
                   : 'text-white hover:bg-white/15'
               }`}
             >
-              <Bell className="w-4 h-4" />
+              <div className="relative">
+                <Bell className="w-4 h-4" />
+                {hasUrgentNotice && (
+                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                )}
+              </div>
               <span>Notices &amp; Jobs</span>
+              {liveNotices.length > 0 && (
+                <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded-full leading-tight ${
+                  hasUrgentNotice ? 'bg-red-600 text-white' : 'bg-amber-400 text-slate-900'
+                }`}>
+                  {liveNotices.length}
+                </span>
+              )}
             </button>
 
             {/* Achievements & Sports */}
@@ -602,12 +625,21 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             onClick={() => handleNavClick('notices')}
-            className={`w-full text-left py-2 px-3 rounded-md flex items-center gap-2 ${
+            className={`w-full text-left py-2 px-3 rounded-md flex items-center justify-between ${
               currentPage === 'notices' ? 'bg-[#38b6d8]/15 text-[#38b6d8] font-bold' : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
-            <Bell className="w-4 h-4 text-[#ef5a5a]" />
-            <span>Notices &amp; Recruitment</span>
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#ef5a5a]" />
+              <span>Notices &amp; Recruitment</span>
+            </div>
+            {liveNotices.length > 0 && (
+              <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                hasUrgentNotice ? 'bg-red-600 text-white' : 'bg-amber-400 text-slate-900'
+              }`}>
+                {liveNotices.length} {hasUrgentNotice ? 'Urgent' : ''}
+              </span>
+            )}
           </button>
 
           <button

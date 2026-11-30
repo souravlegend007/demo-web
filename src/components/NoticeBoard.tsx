@@ -1,31 +1,45 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Bell, Download, ChevronDown, ChevronUp, Calendar, MapPin, Briefcase, FileText, CheckCircle } from 'lucide-react';
-import { NOTICES } from '../data/schoolData';
 import { Notice } from '../types';
+import { getLiveNoticesList, subscribeToNoticesUpdates } from '../data/noticeManager';
 
 interface NoticeBoardProps {
   onOpenAdmissionModal: () => void;
 }
 
 export const NoticeBoard: React.FC<NoticeBoardProps> = ({ onOpenAdmissionModal }) => {
+  const [notices, setNotices] = useState<Notice[]>(() => getLiveNoticesList());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [expandedId, setExpandedId] = useState<string | null>('n-1');
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
 
-  const categories = ['All', 'Admissions', 'Recruitment', 'Examinations', 'Academics', 'Notice'];
+  useEffect(() => {
+    return subscribeToNoticesUpdates(() => {
+      setNotices(getLiveNoticesList());
+    });
+  }, []);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(['All', 'Admissions', 'Recruitment', 'Examinations', 'Academics', 'Notice']);
+    notices.forEach((n) => {
+      if (n.category) set.add(n.category);
+    });
+    return Array.from(set);
+  }, [notices]);
 
   const filteredNotices = useMemo(() => {
-    return NOTICES.filter((notice) => {
+    return notices.filter((notice) => {
       const matchesCategory =
-        selectedCategory === 'All' || notice.category === selectedCategory;
+        selectedCategory === 'All' ||
+        notice.category?.toLowerCase() === selectedCategory.toLowerCase();
       const matchesSearch =
         notice.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         notice.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
         notice.department.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
-  }, [searchQuery, selectedCategory]);
+  }, [notices, searchQuery, selectedCategory]);
 
   const toggleAccordion = (id: string) => {
     setExpandedId(expandedId === id ? null : id);

@@ -117,7 +117,7 @@ export const TcVerificationModal: React.FC<TcVerificationModalProps> = ({
                     TRANSFER CERTIFICATE VERIFICATION SLIP
                   </h4>
                   <p className="text-[11px] text-slate-500">
-                    CBSE Affiliation No. 2030013 – School Code: 35274
+                    CBSE Affiliation No. 2080002 – School Code: 35375
                   </p>
                 </div>
 

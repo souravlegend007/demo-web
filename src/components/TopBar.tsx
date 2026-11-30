@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { getLiveNoticesList, subscribeToNoticesUpdates } from '../data/noticeManager';
+import { Notice } from '../types';
 
 interface TopBarProps {
   onOpenTcModal?: () => void;
@@ -7,7 +9,19 @@ interface TopBarProps {
   onNavigate?: (pageId: string) => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = () => {
+export const TopBar: React.FC<TopBarProps> = ({ onNavigate }) => {
+  const [notices, setNotices] = useState<Notice[]>(() => getLiveNoticesList());
+
+  useEffect(() => {
+    return subscribeToNoticesUpdates(() => {
+      setNotices(getLiveNoticesList());
+    });
+  }, []);
+
+  const urgentNotices = notices.filter((n) => n.isUrgent);
+  // Display up to 6 latest notices in the ticker marquee
+  const tickerNotices = notices.slice(0, 6);
+
   return (
     <header className="text-xs">
       {/* Running Marquee Alert in Warm Golden Yellow (#f3b745) */}
@@ -18,18 +32,44 @@ export const TopBar: React.FC<TopBarProps> = () => {
             Flash Alert
           </div>
           <div className="relative overflow-hidden w-full whitespace-nowrap">
-            <div className="animate-marquee inline-flex gap-8 text-xs font-semibold text-slate-900 tracking-wide">
+            <div className="animate-marquee inline-flex items-center gap-6 text-xs font-semibold text-slate-900 tracking-wide">
+              {/* Urgent notices highlighted first */}
+              {urgentNotices.map((uNotice) => (
+                <React.Fragment key={`urgent-${uNotice.id}`}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('notices')}
+                    className="inline-flex items-center gap-1.5 bg-red-600 text-white font-extrabold px-2 py-0.5 rounded text-[11px] hover:bg-red-700 transition cursor-pointer shadow-xs"
+                  >
+                    <span className="uppercase tracking-wider">URGENT:</span>
+                    <span>{uNotice.title}</span>
+                  </button>
+                  <span className="text-slate-600">•</span>
+                </React.Fragment>
+              ))}
+
+              {/* Dynamic live notices from Admin Portal */}
+              {tickerNotices.map((notice) => (
+                <React.Fragment key={`notice-${notice.id}`}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('notices')}
+                    className="hover:text-red-800 transition cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <span className="font-extrabold text-[#183648]">★ [{notice.category.toUpperCase()}]:</span>
+                    <span>{notice.title}</span>
+                    <span className="text-[10px] font-normal text-slate-700 opacity-80">({notice.date})</span>
+                  </button>
+                  <span className="text-slate-600">•</span>
+                </React.Fragment>
+              ))}
+
+              {/* School Motto and CBSE Affiliation info */}
               <span>★ MOTTO: <strong className="text-[#ef5a5a]">COME TO LEARN, GO TO SERVE</strong></span>
-              <span className="text-slate-500">•</span>
-              <span>★ ADMISSIONS OPEN (2025-26) FOR NURSERY TO CLASS IX &amp; CLASS XI</span>
-              <span className="text-slate-500">•</span>
-              <span>★ INTRODUCING GEOGRAPHY &amp; PSYCHOLOGY IN SENIOR SECONDARY</span>
-              <span className="text-slate-500">•</span>
+              <span className="text-slate-600">•</span>
+              <span>★ CBSE AFFILIATION NO: 2080002 | SCHOOL CODE: 35375</span>
+              <span className="text-slate-600">•</span>
               <span>★ NO DONATION &amp; NO CAPITATION FEE</span>
-              <span className="text-slate-500">•</span>
-              <span>★ CBSE AFFILIATION NO: 2030013 | SCHOOL CODE: 35274</span>
-              <span className="text-slate-500">•</span>
-              <span>★ TEACHING &amp; ADMINISTRATIVE VACANCIES OPEN - APPLY BEFORE DUE DATE</span>
             </div>
           </div>
         </div>

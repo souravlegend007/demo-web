@@ -35,8 +35,8 @@ export const SCHOOL_INFO = {
   establishedYear: '1987',
   formerName: 'Suryodya Public School',
   affiliation: 'CBSE New Delhi',
-  affiliationNo: '2030013',
-  schoolCode: '35274',
+  affiliationNo: '2080002',
+  schoolCode: '35375',
   society: 'Under the aegis of Assam Rifles Welfare Education Society (ARWES), HQ DGAR Shillong',
   campusArea: '23,876 sq. meters',
   address: 'Assam Rifles Complex, Kunjaban, Agartala, Tripura - 799006',
@@ -56,8 +56,8 @@ export const SCHOOL_INFO = {
 
 export const MANDATORY_DISCLOSURE = {
   schoolName: 'Assam Rifles Public School, Agartala',
-  affiliationNo: '2030013',
-  schoolCode: '35274',
+  affiliationNo: '2080002',
+  schoolCode: '35375',
   principalName: 'Mr. Animesh Acharya',
   principalQualification: 'M.Sc, M.Ed',
   address: 'Assam Rifles Complex, Kunjaban, Agartala, Tripura - 799006',
@@ -865,7 +865,7 @@ export const FAQS = [
   },
   {
     question: 'What board is Assam Rifles Public School Agartala affiliated to?',
-    answer: 'The school is permanently affiliated to the Central Board of Secondary Education (CBSE), New Delhi up to Senior Secondary Level (+2) under Affiliation No. 2030013 and School Code: 35274.',
+    answer: 'The school is permanently affiliated to the Central Board of Secondary Education (CBSE), New Delhi up to Senior Secondary Level (+2) under Affiliation No. 2080002 and School Code: 35375.',
   },
   {
     question: 'Are there any donation or capitation fees charged during admission?',

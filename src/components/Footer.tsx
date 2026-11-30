@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUp, Mail, Phone, MapPin, ExternalLink, Shield, FolderOpen } from 'lucide-react';
+import { ArrowUp, Mail, Phone, MapPin, ExternalLink, Shield } from 'lucide-react';
 import { SCHOOL_INFO } from '../data/schoolData';
 
 const logoImg = '/arps-logo.png';
@@ -9,7 +9,6 @@ interface FooterProps {
   onOpenTcModal: () => void;
   onOpenMandatoryDisclosure: () => void;
   onOpenAdmissionModal: () => void;
-  onOpenMediaManager?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -17,7 +16,6 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenTcModal,
   onOpenMandatoryDisclosure,
   onOpenAdmissionModal,
-  onOpenMediaManager,
 }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -53,7 +51,7 @@ export const Footer: React.FC<FooterProps> = ({
               </div>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Established in 1987 under the aegis of Assam Rifles Welfare Education Society (ARWES), Shillong. Affiliated to CBSE New Delhi (Affiliation No. 2030013, School Code: 35274).
+              Established in 1987 under the aegis of Assam Rifles Welfare Education Society (ARWES), Shillong. Affiliated to CBSE New Delhi (Affiliation No. 2080002, School Code: 35375).
             </p>
             <div className="text-xs italic text-[#f3b745] border-l-2 border-[#ef5a5a] pl-3 py-0.5">
               "Come to Learn, Go to Serve"
@@ -221,23 +219,10 @@ export const Footer: React.FC<FooterProps> = ({
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span>&copy; {new Date().getFullYear()} Assam Rifles Public School, Agartala. Managed by ARWES.</span>
-            {onOpenMediaManager && (
-              <>
-                <span className="text-slate-600 hidden sm:inline">&bull;</span>
-                <button
-                  onClick={onOpenMediaManager}
-                  className="inline-flex items-center gap-1 text-slate-400 hover:text-[#38b6d8] transition-colors cursor-pointer text-[11px]"
-                  title="Dedicated Media & Files Manager (/public/media/)"
-                >
-                  <FolderOpen className="w-3.5 h-3.5 text-[#38b6d8]" />
-                  <span>Media &amp; Files Manager</span>
-                </button>
-              </>
-            )}
           </div>
           <div className="flex items-center gap-4">
             <span className="text-[11px] text-slate-400">
-              CBSE Affiliation: <strong className="text-white">2030013</strong> | School Code: <strong className="text-white">35274</strong>
+              CBSE Affiliation: <strong className="text-white">2080002</strong> | School Code: <strong className="text-white">35375</strong>
             </span>
             <button
               onClick={scrollToTop}

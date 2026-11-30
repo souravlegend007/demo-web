@@ -23,6 +23,7 @@ export interface Notice {
   fileUrl?: string;
   isUrgent?: boolean;
   isNew?: boolean;
+  order?: number;
 }
 
 export interface SchoolEvent {

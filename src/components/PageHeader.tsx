@@ -56,7 +56,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 </span>
               )}
               <span className="text-[11px] text-slate-500 font-medium">
-                ARPS AGARTALA • CBSE AFFIL. 2030013
+                ARPS AGARTALA • CBSE AFFIL. 2080002
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold font-display text-slate-900 flex items-center gap-3">

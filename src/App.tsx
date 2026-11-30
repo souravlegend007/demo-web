@@ -320,7 +320,6 @@ export default function App() {
         onOpenTcModal={() => setIsTcModalOpen(true)}
         onOpenMandatoryDisclosure={() => setIsDisclosureModalOpen(true)}
         onOpenAdmissionModal={() => setIsAdmissionModalOpen(true)}
-        onOpenMediaManager={() => setIsMediaManagerOpen(true)}
       />
 
       {/* Interactive Modals */}

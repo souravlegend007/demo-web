@@ -67,9 +67,9 @@ export const Header: React.FC<HeaderProps> = ({ onNavigate }) => {
             <div className="flex flex-wrap items-center gap-x-2 text-xs font-medium text-slate-600 mt-0.5">
               <span className="text-[#ef5a5a] font-bold uppercase tracking-wider">Agartala, Tripura</span>
               <span className="text-slate-300">•</span>
-              <span>CBSE Affiliation: <strong className="text-slate-900">2030013</strong></span>
+              <span>CBSE Affiliation: <strong className="text-slate-900">2080002</strong></span>
               <span className="text-slate-300">•</span>
-              <span>School Code: <strong className="text-slate-900">35274</strong></span>
+              <span>School Code: <strong className="text-slate-900">35375</strong></span>
             </div>
           </div>
         </div>

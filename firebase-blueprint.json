@@ -1,0 +1,84 @@
+{
+  "entities": {
+    "Notice": {
+      "title": "Notice",
+      "description": "Official school circulars, announcements, and recruitment notices for Assam Rifles Public School.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 250 },
+        "category": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 50 },
+        "department": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 10000 },
+        "fileUrl": { "type": "string", "maxLength": 1000 },
+        "isUrgent": { "type": "boolean" },
+        "isNew": { "type": "boolean" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["title", "category", "date", "description"]
+    },
+    "Slide": {
+      "title": "Slide",
+      "description": "Hero banner slides displayed on the homepage slider.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 250 },
+        "category": { "type": "string", "maxLength": 100 },
+        "image": { "type": "string", "maxLength": 5000 },
+        "fallbackImage": { "type": "string", "maxLength": 5000 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "active": { "type": "boolean" },
+        "order": { "type": "number" }
+      },
+      "required": ["title", "image"]
+    },
+    "Staff": {
+      "title": "Staff",
+      "description": "Faculty and administrative staff directory entries.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "designation": { "type": "string", "maxLength": 120 },
+        "dateOfJoining": { "type": "string", "maxLength": 50 },
+        "qualification": { "type": "string", "maxLength": 120 },
+        "subjectTaught": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 50 },
+        "image": { "type": "string", "maxLength": 5000 }
+      },
+      "required": ["name", "designation"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "Photo or video media items for the school gallery.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 250 },
+        "category": { "type": "string", "maxLength": 60 },
+        "url": { "type": "string", "maxLength": 5000 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "type": { "type": "string", "enum": ["photo", "video"] }
+      },
+      "required": ["title", "url"]
+    }
+  },
+  "firestore": {
+    "/notices/{noticeId}": {
+      "schema": "Notice",
+      "description": "Public school circulars and announcements synchronized across all devices."
+    },
+    "/slides/{slideId}": {
+      "schema": "Slide",
+      "description": "Homepage hero slider items."
+    },
+    "/staff/{staffId}": {
+      "schema": "Staff",
+      "description": "School faculty and staff directory."
+    },
+    "/media/{mediaId}": {
+      "schema": "MediaItem",
+      "description": "Photo and video gallery collections."
+    }
+  }
+}

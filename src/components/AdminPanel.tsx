@@ -29,8 +29,14 @@ import {
   RefreshCw,
   FolderOpen,
   Play,
+  Bell,
+  FileText,
+  MapPin,
+  Megaphone,
+  Clock,
+  Building,
 } from 'lucide-react';
-import { FacultyMember } from '../types';
+import { FacultyMember, Notice } from '../types';
 import {
   getLiveStaffList,
   saveStaffMember,
@@ -38,6 +44,15 @@ import {
   deleteStaffMember,
   resetStaffToDefaults,
 } from '../data/staffManager';
+import {
+  getLiveNoticesList,
+  saveNotice,
+  updateNotice,
+  deleteNotice,
+  toggleNoticeUrgent,
+  resetNoticesToDefaults,
+  subscribeToNoticesUpdates,
+} from '../data/noticeManager';
 import {
   getLivePhotos,
   saveLivePhoto,
@@ -81,7 +96,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Active Main Tab
-  const [activeTab, setActiveTab] = useState<'staff' | 'media' | 'slides'>('staff');
+  const [activeTab, setActiveTab] = useState<'staff' | 'media' | 'slides' | 'notices'>('staff');
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -142,6 +157,56 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // ------------------ HERO SLIDES STATE ------------------
   const [slides, setSlides] = useState<HeroSlideItem[]>(() => getAllHeroSlides());
 
+  // Modal / Form state for Hero Slides (Edit and Add)
+  const [isSlideModalOpen, setIsSlideModalOpen] = useState<boolean>(false);
+  const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
+  const [slideForm, setSlideForm] = useState({
+    title: '',
+    category: 'Assembly & Discipline',
+    image: '',
+    fallbackImage: '',
+    description: '',
+    active: true,
+    order: 1,
+  });
+
+  // ------------------ NOTICE BOARD MANAGEMENT STATE ------------------
+  const [noticesList, setNoticesList] = useState<Notice[]>(() => getLiveNoticesList());
+  const [noticeSearch, setNoticeSearch] = useState<string>('');
+  const [noticeCategoryFilter, setNoticeCategoryFilter] = useState<string>('All');
+  const [noticePriorityFilter, setNoticePriorityFilter] = useState<'All' | 'Urgent'>('All');
+
+  useEffect(() => {
+    return subscribeToNoticesUpdates(() => {
+      setNoticesList(getLiveNoticesList());
+    });
+  }, []);
+
+  // Modal / Form state for Notices
+  const [isNoticeModalOpen, setIsNoticeModalOpen] = useState<boolean>(false);
+  const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
+  const [noticeForm, setNoticeForm] = useState<{
+    title: string;
+    category: 'Academics' | 'Recruitment' | 'Examinations' | 'Notice' | 'Admissions';
+    date: string;
+    department: string;
+    location: string;
+    description: string;
+    fileUrl: string;
+    isUrgent: boolean;
+    isNew: boolean;
+  }>({
+    title: '',
+    category: 'Notice',
+    date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    department: 'Administrative Office',
+    location: 'ARPS Administrative Block, Agartala',
+    description: '',
+    fileUrl: '#',
+    isUrgent: false,
+    isNew: true,
+  });
+
   // Handle Login Submission
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,14 +217,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setIsAuthenticated(true);
       showToast('Admin login successful! Welcome to ARPS Portal.');
     } else {
-      setAuthError('Invalid credentials. Please enter userid: admin and password: admin');
+      setAuthError('Invalid user ID or password. Please check your credentials and try again.');
     }
-  };
-
-  const handleFillDemoCredentials = () => {
-    setUserIdInput('admin');
-    setPasswordInput('admin');
-    setAuthError(null);
   };
 
   const handleLogout = () => {
@@ -460,6 +519,195 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  // ------------------ HERO SLIDES EDIT & ADD ACTIONS ------------------
+  const handleOpenAddSlide = () => {
+    setEditingSlideId(null);
+    setSlideForm({
+      title: '',
+      category: 'Campus Grounds',
+      image: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
+      fallbackImage: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
+      description: '',
+      active: true,
+      order: slides.length + 1,
+    });
+    setIsSlideModalOpen(true);
+  };
+
+  const handleOpenEditSlide = (slide: HeroSlideItem) => {
+    setEditingSlideId(slide.id);
+    setSlideForm({
+      title: slide.title,
+      category: slide.category || 'Assembly & Discipline',
+      image: slide.image,
+      fallbackImage: slide.fallbackImage || slide.image,
+      description: slide.description || '',
+      active: slide.active !== false,
+      order: slide.order ?? 1,
+    });
+    setIsSlideModalOpen(true);
+  };
+
+  const handleSaveSlide = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slideForm.title.trim() || !slideForm.image.trim()) {
+      alert('Please provide Slide Title and Image URL.');
+      return;
+    }
+
+    if (editingSlideId) {
+      const updated = slides.map((s) =>
+        s.id === editingSlideId
+          ? {
+              ...s,
+              title: slideForm.title.trim(),
+              category: slideForm.category.trim(),
+              image: slideForm.image.trim(),
+              fallbackImage: slideForm.fallbackImage.trim() || slideForm.image.trim(),
+              description: slideForm.description.trim(),
+              active: slideForm.active,
+              order: Number(slideForm.order) || 1,
+            }
+          : s
+      );
+      setSlides(updated);
+      saveCustomHeroSlides(updated);
+      showToast('Hero slide updated successfully! Live homepage updated.');
+    } else {
+      const newSlide: HeroSlideItem = {
+        id: `slide-${Date.now()}`,
+        title: slideForm.title.trim(),
+        category: slideForm.category.trim(),
+        image: slideForm.image.trim(),
+        fallbackImage: slideForm.fallbackImage.trim() || slideForm.image.trim(),
+        description: slideForm.description.trim(),
+        active: slideForm.active,
+        order: Number(slideForm.order) || (slides.length + 1),
+      };
+      const updated = [...slides, newSlide];
+      setSlides(updated);
+      saveCustomHeroSlides(updated);
+      showToast('New hero slide added to live homepage carousel!');
+    }
+    setIsSlideModalOpen(false);
+  };
+
+  const handleSlideImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 3 * 1024 * 1024) {
+        alert('File size exceeds 3MB limit.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (ev.target?.result) {
+          setSlideForm((prev) => ({
+            ...prev,
+            image: ev.target!.result as string,
+            fallbackImage: ev.target!.result as string,
+          }));
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // ------------------ NOTICE BOARD ACTIONS ------------------
+  const handleOpenAddNotice = () => {
+    setEditingNoticeId(null);
+    setNoticeForm({
+      title: '',
+      category: 'Notice',
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      department: 'Administrative Office',
+      location: 'ARPS Administrative Block, Agartala',
+      description: '',
+      fileUrl: '#',
+      isUrgent: false,
+      isNew: true,
+    });
+    setIsNoticeModalOpen(true);
+  };
+
+  const handleOpenEditNotice = (notice: Notice) => {
+    setEditingNoticeId(notice.id);
+    setNoticeForm({
+      title: notice.title,
+      category: notice.category,
+      date: notice.date,
+      department: notice.department || 'Administrative Office',
+      location: notice.location || 'ARPS Administrative Block, Agartala',
+      description: notice.description,
+      fileUrl: notice.fileUrl || '#',
+      isUrgent: !!notice.isUrgent,
+      isNew: !!notice.isNew,
+    });
+    setIsNoticeModalOpen(true);
+  };
+
+  const handleSaveNotice = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noticeForm.title.trim() || !noticeForm.description.trim()) {
+      alert('Please provide Title and Description for the notice.');
+      return;
+    }
+
+    if (editingNoticeId) {
+      const updated = updateNotice({
+        id: editingNoticeId,
+        title: noticeForm.title.trim(),
+        category: noticeForm.category,
+        date: noticeForm.date.trim(),
+        department: noticeForm.department.trim(),
+        location: noticeForm.location.trim(),
+        description: noticeForm.description.trim(),
+        fileUrl: noticeForm.fileUrl.trim() || '#',
+        isUrgent: noticeForm.isUrgent,
+        isNew: noticeForm.isNew,
+      });
+      setNoticesList(updated);
+      showToast('Notice updated successfully! Changes are live across all sections of the website.');
+    } else {
+      const updated = saveNotice({
+        title: noticeForm.title.trim(),
+        category: noticeForm.category,
+        date: noticeForm.date.trim(),
+        department: noticeForm.department.trim(),
+        location: noticeForm.location.trim(),
+        description: noticeForm.description.trim(),
+        fileUrl: noticeForm.fileUrl.trim() || '#',
+        isUrgent: noticeForm.isUrgent,
+        isNew: noticeForm.isNew,
+      });
+      setNoticesList(updated);
+      showToast('New notice published! Instantly live across all sections of the website.');
+    }
+    setIsNoticeModalOpen(false);
+  };
+
+  const handleDeleteNotice = (id: string, title: string) => {
+    if (window.confirm(`Are you sure you want to remove notice "${title}" from the website notice board?`)) {
+      const updated = deleteNotice(id);
+      setNoticesList(updated);
+      showToast('Notice removed from the website.');
+    }
+  };
+
+  const handleToggleNoticeUrgent = (id: string) => {
+    const updated = toggleNoticeUrgent(id);
+    setNoticesList(updated);
+    showToast('Notice priority updated!');
+  };
+
+  const handleResetNotices = () => {
+    if (window.confirm('Reset all notices to school standard defaults?')) {
+      const updated = resetNoticesToDefaults();
+      setNoticesList(updated);
+      showToast('Notice board reset to defaults.');
+    }
+  };
+
   // ------------------ LOGIN SCREEN (WHEN NOT AUTHENTICATED) ------------------
   if (!isAuthenticated) {
     return (
@@ -505,37 +753,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </p>
             </div>
 
-            {/* MANDATORY CREDENTIALS CALLOUT BOX */}
-            <div className="bg-slate-900/90 border border-amber-500/30 rounded-xl p-4 mb-6 text-xs text-slate-300">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-bold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>Admin Credentials:</span>
-                </span>
-                <span className="text-[10px] bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded font-mono font-bold">
-                  System Default
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 bg-slate-950/70 p-2.5 rounded-lg font-mono text-xs border border-slate-800">
-                <div>
-                  <span className="text-slate-400">userid: </span>
-                  <strong className="text-white">admin</strong>
-                </div>
-                <div>
-                  <span className="text-slate-400">password: </span>
-                  <strong className="text-white">admin</strong>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleFillDemoCredentials}
-                className="w-full mt-2.5 py-1.5 text-[11px] font-semibold text-[#38b6d8] hover:text-white bg-[#38b6d8]/10 hover:bg-[#38b6d8]/25 rounded border border-[#38b6d8]/30 transition flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Click to Auto-Fill Credentials (admin / admin)</span>
-              </button>
-            </div>
-
             {/* Error Message */}
             {authError && (
               <div className="mb-4 p-3 bg-red-950/80 border border-red-500/50 rounded-xl text-xs text-red-200 flex items-center gap-2">
@@ -556,7 +773,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     required
                     value={userIdInput}
                     onChange={(e) => setUserIdInput(e.target.value)}
-                    placeholder="Enter userid (admin)"
+                    placeholder="Enter your user ID"
                     className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-600 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38b6d8] focus:ring-1 focus:ring-[#38b6d8]"
                   />
                 </div>
@@ -572,7 +789,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     required
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
-                    placeholder="Enter password (admin)"
+                    placeholder="Enter your password"
                     className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-600 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#38b6d8] focus:ring-1 focus:ring-[#38b6d8]"
                   />
                   <button
@@ -702,6 +919,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           >
             <Layers className="w-4 h-4" />
             <span>Homepage Hero Slides ({slides.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('notices')}
+            className={`py-3.5 px-5 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap cursor-pointer ${
+              activeTab === 'notices'
+                ? 'border-emerald-600 text-emerald-600 bg-emerald-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <Bell className="w-4 h-4" />
+            <span>Notice Board &amp; Circulars ({noticesList.length})</span>
           </button>
         </div>
       </div>
@@ -1058,16 +1287,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   Homepage Carousel Slides
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Re-order, toggle active visibility, or manage hero slides shown on the public front page.
+                  Re-order, edit slide content/images, toggle active visibility, or add new hero slides shown on the public front page.
                 </p>
               </div>
-              <button
-                onClick={handleResetSlides}
-                className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Reset Slides to Default</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={handleResetSlides}
+                  className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Reset Slides</span>
+                </button>
+                <button
+                  onClick={handleOpenAddSlide}
+                  className="px-4 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add New Slide</span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1104,12 +1342,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                    <button
-                      onClick={() => handleToggleSlideActive(slide.id)}
-                      className="text-xs font-semibold text-slate-700 hover:text-slate-900 underline cursor-pointer"
-                    >
-                      {slide.active ? 'Hide from Live' : 'Show on Live'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleOpenEditSlide(slide)}
+                        className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 hover:border-slate-300 rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        title="Edit Slide Details and Image"
+                      >
+                        <Edit2 className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        onClick={() => handleToggleSlideActive(slide.id)}
+                        className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                      >
+                        {slide.active ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
                     <button
                       onClick={() => handleDeleteSlide(slide.id)}
                       className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
@@ -1121,6 +1369,251 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 4: NOTICE BOARD & CIRCULARS ==================== */}
+        {activeTab === 'notices' && (
+          <div className="space-y-6">
+            {/* Action Bar */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg sm:text-xl font-black text-slate-900 font-crest">
+                    Homepage Notice Board &amp; Circulars
+                  </h2>
+                  <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+                    Live Sync Active
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Manage the official notices shown on the homepage scrolling ticker (14cm &times; 12cm) and the full interactive circular board.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={handleResetNotices}
+                  className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Reset to Defaults</span>
+                </button>
+                <button
+                  onClick={handleOpenAddNotice}
+                  className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Publish New Notice</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Live Indicator Banner */}
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-900 flex items-start gap-3">
+              <Megaphone className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-emerald-950">
+                  Instant Homepage Notice Board Integration
+                </div>
+                <div className="text-emerald-800 mt-0.5">
+                  Notices created or edited here immediately populate the continuous auto-scrolling board beside &ldquo;About Our School &amp; Heritage&rdquo; on the homepage, as well as the expandable full-screen viewer. Mark circulars as <span className="font-bold text-red-700 bg-red-100 px-1 py-0.2 rounded">Urgent</span> to highlight them in red and float them to high visibility.
+                </div>
+              </div>
+            </div>
+
+            {/* Search and Filters */}
+            <div className="flex flex-col sm:flex-row gap-3 bg-white p-4 rounded-xl border border-slate-200">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search notices by title, department, or keywords..."
+                  value={noticeSearch}
+                  onChange={(e) => setNoticeSearch(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500 focus:bg-white"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Filter className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Category:</span>
+                </div>
+                <select
+                  value={noticeCategoryFilter}
+                  onChange={(e) => setNoticeCategoryFilter(e.target.value)}
+                  className="py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="All">All Categories</option>
+                  <option value="Admissions">Admissions</option>
+                  <option value="Recruitment">Recruitment</option>
+                  <option value="Examinations">Examinations</option>
+                  <option value="Academics">Academics</option>
+                  <option value="Notice">General Notice</option>
+                </select>
+
+                <select
+                  value={noticePriorityFilter}
+                  onChange={(e) => setNoticePriorityFilter(e.target.value as 'All' | 'Urgent')}
+                  className="py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="All">All Priorities</option>
+                  <option value="Urgent">Urgent Only</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Notices Grid */}
+            {(() => {
+              const filtered = noticesList.filter((n) => {
+                const matchesCat =
+                  noticeCategoryFilter === 'All' ||
+                  n.category.toLowerCase() === noticeCategoryFilter.toLowerCase();
+                const matchesPriority =
+                  noticePriorityFilter === 'All' || (noticePriorityFilter === 'Urgent' && n.isUrgent);
+                const q = noticeSearch.trim().toLowerCase();
+                const matchesQ =
+                  !q ||
+                  n.title.toLowerCase().includes(q) ||
+                  n.description.toLowerCase().includes(q) ||
+                  n.department?.toLowerCase().includes(q);
+                return matchesCat && matchesPriority && matchesQ;
+              });
+
+              if (filtered.length === 0) {
+                return (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                    <Bell className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                    <h3 className="text-sm font-bold text-slate-700">No notices match your criteria</h3>
+                    <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                      Try clearing search filters or add a new circular using the &ldquo;Publish New Notice&rdquo; button above.
+                    </p>
+                    <button
+                      onClick={() => {
+                        setNoticeSearch('');
+                        setNoticeCategoryFilter('All');
+                        setNoticePriorityFilter('All');
+                      }}
+                      className="mt-4 px-3 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition"
+                    >
+                      Clear All Filters
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {filtered.map((notice) => (
+                    <div
+                      key={notice.id}
+                      className={`bg-white rounded-2xl border ${
+                        notice.isUrgent ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-200'
+                      } p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group`}
+                    >
+                      <div>
+                        {/* Header Badges */}
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
+                                notice.category === 'Admissions'
+                                  ? 'bg-[#38b6d8]/15 text-[#157894] border border-[#38b6d8]/30'
+                                  : notice.category === 'Recruitment'
+                                  ? 'bg-[#183648]/10 text-[#183648] border border-[#183648]/20'
+                                  : notice.category === 'Examinations'
+                                  ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                                  : notice.category === 'Academics'
+                                  ? 'bg-amber-100 text-amber-900 border border-amber-200'
+                                  : 'bg-slate-100 text-slate-800 border border-slate-200'
+                              }`}
+                            >
+                              {notice.category}
+                            </span>
+                            {notice.isNew && !notice.isUrgent && (
+                              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-sm bg-[#f3b745] text-slate-900">
+                                NEW
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            {notice.isUrgent && (
+                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-red-600 text-white flex items-center gap-1 shadow-xs">
+                                <AlertCircle className="w-3 h-3" />
+                                Urgent
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Title */}
+                        <h4 className="text-sm font-bold text-slate-900 leading-snug group-hover:text-emerald-700 transition line-clamp-2">
+                          {notice.title}
+                        </h4>
+
+                        {/* Description */}
+                        <p className="text-xs text-slate-600 mt-2 line-clamp-3 leading-relaxed">
+                          {notice.description}
+                        </p>
+
+                        {/* Metadata Rows */}
+                        <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+                          <div className="flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>Published: <strong className="text-slate-700 font-semibold">{notice.date}</strong></span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <Building className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span className="truncate">{notice.department}</span>
+                          </div>
+                          {notice.location && (
+                            <div className="flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span className="truncate">{notice.location}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Footer Actions */}
+                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => handleOpenEditNotice(notice)}
+                            className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-lg transition flex items-center gap-1 cursor-pointer"
+                            title="Edit Notice Details"
+                          >
+                            <Edit2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            onClick={() => handleToggleNoticeUrgent(notice.id)}
+                            className={`px-2 py-1.5 text-[11px] font-medium rounded-lg border transition cursor-pointer ${
+                              notice.isUrgent
+                                ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                            title="Toggle Urgent Priority"
+                          >
+                            {notice.isUrgent ? 'Unmark Urgent' : 'Mark Urgent'}
+                          </button>
+                        </div>
+
+                        <button
+                          onClick={() => handleDeleteNotice(notice.id, notice.title)}
+                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                          title="Delete Notice"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         )}
       </main>
@@ -1514,6 +2007,377 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   className="px-5 py-2 text-xs font-bold text-white bg-[#ef5a5a] hover:bg-[#df4747] rounded-xl shadow-xs transition cursor-pointer"
                 >
                   {editingVideoId ? 'Save Video Changes' : 'Add Video'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Hero Slide Insert/Edit Modal */}
+      {isSlideModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 my-8">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-5">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 text-amber-600" />
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 font-crest">
+                  {editingSlideId ? 'Edit Hero Slider Item' : 'Add New Homepage Hero Slide'}
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsSlideModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSlide} className="space-y-4 text-xs">
+              {/* Image Preview */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Slide Image Preview (16:9)</label>
+                <div className="relative aspect-[16/9] w-full bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
+                  <img
+                    src={slideForm.image || 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80'}
+                    alt="Slide preview"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80';
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex flex-col justify-end p-4">
+                    <span className="self-start text-[9px] font-bold text-amber-400 bg-amber-950/60 border border-amber-500/40 px-2 py-0.5 rounded uppercase">
+                      {slideForm.category || 'Category'}
+                    </span>
+                    <h5 className="text-white font-bold text-sm mt-1 line-clamp-1">
+                      {slideForm.title || 'Slide Title Headline'}
+                    </h5>
+                    <p className="text-slate-300 text-[11px] line-clamp-1">
+                      {slideForm.description || 'Slide subtitle or summary description'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Upload Local Image or URL */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Upload Photo</label>
+                  <label className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-dashed border-slate-300 rounded-lg cursor-pointer text-slate-700 font-semibold transition">
+                    <Upload className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Choose File...</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleSlideImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Or Image Web URL</label>
+                  <input
+                    type="url"
+                    value={slideForm.image}
+                    onChange={(e) => setSlideForm({ ...slideForm, image: e.target.value })}
+                    placeholder="https://..."
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Slide Title */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Slide Title / Headline *</label>
+                <input
+                  type="text"
+                  required
+                  value={slideForm.title}
+                  onChange={(e) => setSlideForm({ ...slideForm, title: e.target.value })}
+                  placeholder="e.g. Cadet Drill &amp; Guard of Honour Ceremonies"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Category & Order */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Badge / Category</label>
+                  <input
+                    type="text"
+                    value={slideForm.category}
+                    onChange={(e) => setSlideForm({ ...slideForm, category: e.target.value })}
+                    placeholder="e.g. Assembly &amp; Discipline"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Display Order</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={slideForm.order}
+                    onChange={(e) => setSlideForm({ ...slideForm, order: Number(e.target.value) || 1 })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Slide Subtitle / Description</label>
+                <textarea
+                  rows={2}
+                  value={slideForm.description}
+                  onChange={(e) => setSlideForm({ ...slideForm, description: e.target.value })}
+                  placeholder="Inspiring summary displayed on the slide..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Active Toggle */}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="slide-active-checkbox"
+                  checked={slideForm.active}
+                  onChange={(e) => setSlideForm({ ...slideForm, active: e.target.checked })}
+                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer w-4 h-4"
+                />
+                <label htmlFor="slide-active-checkbox" className="font-semibold text-slate-700 cursor-pointer">
+                  Display this slide actively on the live homepage carousel
+                </label>
+              </div>
+
+              {/* Modal Buttons */}
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSlideModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{editingSlideId ? 'Save Slide Changes' : 'Publish Slide'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Notice Board Insert/Edit Modal */}
+      {isNoticeModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 my-8">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-5">
+              <div className="flex items-center gap-2">
+                <Bell className="w-5 h-5 text-emerald-600" />
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 font-crest">
+                    {editingNoticeId ? 'Edit Official Circular / Notice' : 'Publish New Notice to Live Board'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Directly synchronizes with the homepage 14cm &times; 12cm scrolling ticker and notice modal.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsNoticeModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 text-lg cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveNotice} className="space-y-4 text-xs">
+              {/* Notice Title */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Notice Title / Subject *</label>
+                <input
+                  type="text"
+                  required
+                  value={noticeForm.title}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
+                  placeholder="e.g. Schedule of Annual Board Practical Examinations 2025"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Category and Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Category *</label>
+                  <select
+                    value={noticeForm.category}
+                    onChange={(e) =>
+                      setNoticeForm({
+                        ...noticeForm,
+                        category: e.target.value as 'Academics' | 'Recruitment' | 'Examinations' | 'Notice' | 'Admissions',
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                  >
+                    <option value="Notice">General Notice</option>
+                    <option value="Admissions">Admissions</option>
+                    <option value="Recruitment">Recruitment</option>
+                    <option value="Examinations">Examinations</option>
+                    <option value="Academics">Academics</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Publish Date</label>
+                  <input
+                    type="text"
+                    value={noticeForm.date}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, date: e.target.value })}
+                    placeholder="e.g. 15 Feb 2025"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Issuing Department & Venue */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Issuing Department / Cell</label>
+                  <input
+                    type="text"
+                    value={noticeForm.department}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, department: e.target.value })}
+                    placeholder="e.g. Office of the Principal"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Location / Venue</label>
+                  <input
+                    type="text"
+                    value={noticeForm.location}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, location: e.target.value })}
+                    placeholder="e.g. ARPS Campus Auditorium"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Notice Description */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Notice Description / Circular Details *</label>
+                <textarea
+                  rows={4}
+                  required
+                  value={noticeForm.description}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, description: e.target.value })}
+                  placeholder="Provide comprehensive details regarding the circular, reporting instructions, eligibility, and deadlines..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Document Download Link */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Document / Circular File Link</label>
+                <input
+                  type="text"
+                  value={noticeForm.fileUrl}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, fileUrl: e.target.value })}
+                  placeholder="# or https://domain.edu/docs/circular.pdf"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                />
+                <span className="text-[10px] text-slate-400 mt-0.5 block">
+                  Leave as # to generate official simulated ARPS official PDF circular.
+                </span>
+              </div>
+
+              {/* Urgent & New Toggles */}
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="notice-urgent-check"
+                    checked={noticeForm.isUrgent}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, isUrgent: e.target.checked })}
+                    className="rounded border-slate-300 text-red-600 focus:ring-red-500 w-4 h-4 cursor-pointer"
+                  />
+                  <label htmlFor="notice-urgent-check" className="font-bold text-red-700 cursor-pointer flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 text-red-600" />
+                    <span>Mark as Urgent Notice (Red badge &amp; ticker alert highlight)</span>
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="notice-new-check"
+                    checked={noticeForm.isNew}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, isNew: e.target.checked })}
+                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer"
+                  />
+                  <label htmlFor="notice-new-check" className="font-semibold text-slate-700 cursor-pointer">
+                    Show glowing &ldquo;NEW&rdquo; tag badge
+                  </label>
+                </div>
+              </div>
+
+              {/* Live Preview Box */}
+              <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                <span className="text-[10px] font-bold text-emerald-900 uppercase tracking-wide block mb-1.5">
+                  Live Homepage Ticker Preview
+                </span>
+                <div className="p-2.5 bg-white rounded-lg border border-slate-200 shadow-2xs">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-xs bg-[#38b6d8]/15 text-[#1b7e9b] border border-[#38b6d8]/30">
+                        {noticeForm.category}
+                      </span>
+                      {noticeForm.isUrgent ? (
+                        <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full bg-red-600 text-white flex items-center gap-0.5">
+                          <AlertCircle className="w-2.5 h-2.5" />
+                          URGENT
+                        </span>
+                      ) : noticeForm.isNew ? (
+                        <span className="text-[8px] font-black uppercase px-1 py-0.2 rounded-xs bg-[#f3b745] text-slate-900">
+                          NEW
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="text-[9px] text-slate-400">{noticeForm.date}</span>
+                  </div>
+                  <h6 className="text-xs font-bold text-[#183648] line-clamp-1">
+                    {noticeForm.title || 'Notice headline...'}
+                  </h6>
+                  <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
+                    {noticeForm.description || 'Notice description preview...'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Modal Buttons */}
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsNoticeModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{editingNoticeId ? 'Save Notice Changes' : 'Publish Notice to Homepage'}</span>
                 </button>
               </div>
             </form>

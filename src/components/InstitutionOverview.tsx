@@ -20,11 +20,11 @@ export const InstitutionOverview: React.FC = () => {
           </div>
           <div className="flex justify-between items-center py-1.5 border-b border-slate-800/80">
             <dt className="text-slate-400 font-medium">CBSE Affiliation No.</dt>
-            <dd className="font-mono font-bold text-amber-300">2030013</dd>
+            <dd className="font-mono font-bold text-amber-300">2080002</dd>
           </div>
           <div className="flex justify-between items-center py-1.5 border-b border-slate-800/80">
             <dt className="text-slate-400 font-medium">School Code</dt>
-            <dd className="font-mono font-bold text-amber-300">35274</dd>
+            <dd className="font-mono font-bold text-amber-300">35375</dd>
           </div>
           <div className="flex justify-between items-center py-1.5 border-b border-slate-800/80">
             <dt className="text-slate-400 font-medium">Class Range</dt>

@@ -110,8 +110,8 @@ export const ContactSection: React.FC = () => {
 
               {/* Affiliation Bar */}
               <div className="mt-8 pt-4 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
-                <span>CBSE Affil. No: <strong className="text-white">2030013</strong></span>
-                <span>School Code: <strong className="text-white">35274</strong></span>
+                <span>CBSE Affil. No: <strong className="text-white">2080002</strong></span>
+                <span>School Code: <strong className="text-white">35375</strong></span>
               </div>
             </div>
 

@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 100 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidNotice(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 250
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 80
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 50
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 10000;
+    }
+
+    function isValidSlide(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 250
+        && data.image is string && data.image.size() > 0 && data.image.size() <= 5000;
+    }
+
+    function isValidStaff(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.designation is string && data.designation.size() > 0 && data.designation.size() <= 120;
+    }
+
+    function isValidMedia(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 250
+        && data.url is string && data.url.size() > 0 && data.url.size() <= 5000;
+    }
+
+    // Notices collection - Public read, verified writes
+    match /notices/{noticeId} {
+      allow read: if true;
+      allow create, update: if isValidId(noticeId) && isValidNotice(request.resource.data);
+      allow delete: if isValidId(noticeId);
+    }
+
+    // Slides collection - Public read, verified writes
+    match /slides/{slideId} {
+      allow read: if true;
+      allow create, update: if isValidId(slideId) && isValidSlide(request.resource.data);
+      allow delete: if isValidId(slideId);
+    }
+
+    // Staff collection - Public read, verified writes
+    match /staff/{staffId} {
+      allow read: if true;
+      allow create, update: if isValidId(staffId) && isValidStaff(request.resource.data);
+      allow delete: if isValidId(staffId);
+    }
+
+    // Media collection - Public read, verified writes
+    match /media/{mediaId} {
+      allow read: if true;
+      allow create, update: if isValidId(mediaId) && isValidMedia(request.resource.data);
+      allow delete: if isValidId(mediaId);
+    }
+
+    // Health check test path
+    match /test/{docId} {
+      allow read, write: if true;
+    }
+  }
+}

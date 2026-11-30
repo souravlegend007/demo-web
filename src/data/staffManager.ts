@@ -1,3 +1,5 @@
+import { collection, onSnapshot, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { db } from '../firebase';
 import { FacultyMember } from '../types';
 
 export const INITIAL_STAFF_MEMBERS: FacultyMember[] = [
@@ -123,28 +125,126 @@ export const INITIAL_STAFF_MEMBERS: FacultyMember[] = [
 const LOCAL_STORAGE_KEY = 'arps_live_staff_directory_v2';
 export const STAFF_UPDATED_EVENT = 'arps_staff_directory_updated';
 
+let memoryStaffCache: FacultyMember[] = loadInitialStaff();
+let isFirestoreStaffInit = false;
+
+function loadInitialStaff(): FacultyMember[] {
+  if (typeof window === 'undefined') {
+    return INITIAL_STAFF_MEMBERS;
+  }
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (raw) {
+      const parsed: FacultyMember[] = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (err) {
+    console.error('Failed to parse staff from localStorage:', err);
+  }
+  return INITIAL_STAFF_MEMBERS;
+}
+
+function persistLocal(staff: FacultyMember[]) {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(staff));
+    } catch {
+      // ignore
+    }
+  }
+}
+
 function notifyStaffUpdated() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(STAFF_UPDATED_EVENT));
   }
 }
 
-export function getLiveStaffList(): FacultyMember[] {
-  if (typeof window === 'undefined') {
-    return INITIAL_STAFF_MEMBERS;
-  }
+function sanitizeStaffForFirestore(m: FacultyMember) {
+  return {
+    id: m.id,
+    name: (m.name || '').trim().substring(0, 120),
+    role: (m.role || m.designation || 'Staff Member').trim().substring(0, 120),
+    designation: (m.designation || m.role || 'Staff Member').trim().substring(0, 120),
+    department: (m.department || 'Academic Wing').trim().substring(0, 120),
+    qualification: (m.qualification || '').trim().substring(0, 120),
+    experience: (m.experience || '').trim().substring(0, 100),
+    dateOfJoining: (m.dateOfJoining || '').trim().substring(0, 50),
+    subjectTaught: (m.subjectTaught || m.subject || '').trim().substring(0, 120),
+    category: (m.category || 'Teaching').trim().substring(0, 50),
+    image: (m.image || '').trim().substring(0, 5000),
+  };
+}
+
+async function seedDefaultStaffToFirestore() {
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_STAFF_MEMBERS));
-      return INITIAL_STAFF_MEMBERS;
-    }
-    const parsed: FacultyMember[] = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_STAFF_MEMBERS;
+    const batch = writeBatch(db);
+    INITIAL_STAFF_MEMBERS.forEach((staff) => {
+      const docRef = doc(db, 'staff', staff.id);
+      batch.set(docRef, sanitizeStaffForFirestore(staff));
+    });
+    await batch.commit();
   } catch (err) {
-    console.error('Failed to parse staff from localStorage:', err);
-    return INITIAL_STAFF_MEMBERS;
+    console.warn('Could not seed staff to Firestore:', err);
   }
+}
+
+export function initFirestoreStaffSync(): () => void {
+  if (isFirestoreStaffInit || typeof window === 'undefined') {
+    return () => {};
+  }
+  isFirestoreStaffInit = true;
+
+  try {
+    const staffCol = collection(db, 'staff');
+    return onSnapshot(
+      staffCol,
+      (snapshot) => {
+        if (snapshot.empty) {
+          seedDefaultStaffToFirestore();
+          return;
+        }
+
+        const cloudStaff: FacultyMember[] = [];
+        snapshot.forEach((snap) => {
+          const data = snap.data();
+          cloudStaff.push({
+            id: snap.id,
+            name: data.name || '',
+            role: data.role || data.designation || 'Staff Member',
+            designation: data.designation || data.role || 'Staff Member',
+            department: data.department || 'Academic Wing',
+            qualification: data.qualification || '',
+            experience: data.experience || '',
+            dateOfJoining: data.dateOfJoining || '',
+            subjectTaught: data.subjectTaught || '',
+            category: data.category || 'Teaching',
+            image: data.image || '',
+          });
+        });
+
+        memoryStaffCache = cloudStaff;
+        persistLocal(cloudStaff);
+        notifyStaffUpdated();
+      },
+      (err) => {
+        console.warn('Firestore staff sync warning:', err.message);
+      }
+    );
+  } catch (err) {
+    console.error('Failed to init staff Firestore listener:', err);
+    return () => {};
+  }
+}
+
+if (typeof window !== 'undefined') {
+  initFirestoreStaffSync();
+}
+
+export function getLiveStaffList(): FacultyMember[] {
+  return memoryStaffCache && memoryStaffCache.length > 0 ? memoryStaffCache : loadInitialStaff();
 }
 
 export function saveStaffMember(data: Omit<FacultyMember, 'id'> & { id?: string }): FacultyMember[] {
@@ -160,12 +260,19 @@ export function saveStaffMember(data: Omit<FacultyMember, 'id'> & { id?: string 
   };
 
   const updated = [newMember, ...current];
+  memoryStaffCache = updated;
+  persistLocal(updated);
+  notifyStaffUpdated();
+
   try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-    notifyStaffUpdated();
+    const docRef = doc(db, 'staff', id);
+    setDoc(docRef, sanitizeStaffForFirestore(newMember)).catch((err) => {
+      console.warn('Firestore saveStaffMember write error:', err);
+    });
   } catch (e) {
-    console.error('Failed to save staff member to localStorage:', e);
+    console.error('Failed to save staff member to Firestore:', e);
   }
+
   return updated;
 }
 
@@ -183,33 +290,46 @@ export function updateStaffMember(updatedMember: FacultyMember): FacultyMember[]
       : member
   );
 
+  memoryStaffCache = updated;
+  persistLocal(updated);
+  notifyStaffUpdated();
+
   try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-    notifyStaffUpdated();
+    const docRef = doc(db, 'staff', updatedMember.id);
+    setDoc(docRef, sanitizeStaffForFirestore(updatedMember), { merge: true }).catch((err) => {
+      console.warn('Firestore updateStaffMember write error:', err);
+    });
   } catch (e) {
-    console.error('Failed to update staff member in localStorage:', e);
+    console.error('Failed to update staff member in Firestore:', e);
   }
+
   return updated;
 }
 
 export function deleteStaffMember(id: string): FacultyMember[] {
   const current = getLiveStaffList();
   const updated = current.filter((m) => m.id !== id);
+
+  memoryStaffCache = updated;
+  persistLocal(updated);
+  notifyStaffUpdated();
+
   try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-    notifyStaffUpdated();
+    const docRef = doc(db, 'staff', id);
+    deleteDoc(docRef).catch((err) => {
+      console.warn('Firestore deleteStaffMember write error:', err);
+    });
   } catch (e) {
-    console.error('Failed to delete staff member from localStorage:', e);
+    console.error('Failed to delete staff member from Firestore:', e);
   }
+
   return updated;
 }
 
 export function resetStaffToDefaults(): FacultyMember[] {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_STAFF_MEMBERS));
-    notifyStaffUpdated();
-  } catch (e) {
-    console.error('Failed to reset staff in localStorage:', e);
-  }
+  memoryStaffCache = INITIAL_STAFF_MEMBERS;
+  persistLocal(INITIAL_STAFF_MEMBERS);
+  notifyStaffUpdated();
+  seedDefaultStaffToFirestore();
   return INITIAL_STAFF_MEMBERS;
 }

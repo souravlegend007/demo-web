@@ -419,11 +419,8 @@ export const AdminSliderPage: React.FC<AdminSliderPageProps> = ({ onBackToHome }
           <div className="mt-6 pt-4 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-start gap-2">
             <Info className="w-4 h-4 text-[#38b6d8] shrink-0 mt-0.5" />
             <div>
-              <p>
-                <strong>Initial Setup Passcode:</strong> <code className="text-amber-400 bg-slate-900 px-1.5 py-0.5 rounded font-mono font-bold">arps@2025</code>
-              </p>
-              <p className="text-slate-500 mt-0.5">
-                You can change this passcode at any time after logging in.
+              <p className="text-slate-400">
+                Please contact the school administrative office if you require credentials or have forgotten your passcode.
               </p>
             </div>
           </div>
